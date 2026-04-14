@@ -1,0 +1,151 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sleep Tracker PRO+</title>
+<style>
+body { font-family: Arial; background:#f4f6f8; margin:0; padding:16px; }
+h2 { margin-top:0; }
+.card { background:white; padding:14px; border-radius:12px; margin-bottom:12px; box-shadow:0 2px 8px rgba(0,0,0,0.05);}
+input, select, textarea, button { width:100%; padding:10px; margin-top:6px; margin-bottom:10px; }
+button { background:#1f6fff; color:white; border:none; border-radius:8px; font-weight:bold; }
+.small { font-size:12px; color:#666; }
+.bad { color:#d33; font-weight:bold; }
+.good { color:#1a8f3a; font-weight:bold; }
+.warn { color:#b8860b; font-weight:bold; }
+.item { border-bottom:1px solid #eee; padding:8px 0; }
+</style>
+</head>
+<body>
+
+<h2>Sleep Tracker PRO+</h2>
+
+<div class="card">
+<h3>Новая запись</h3>
+
+<label>Дата</label>
+<input type="date" id="date">
+
+<label>Ночной сон (начало)</label>
+<input type="time" id="ns">
+
+<label>Ночной сон (конец)</label>
+<input type="time" id="ne">
+
+<label>Дневной сон 1</label>
+<input type="time" id="ds1s">
+<input type="time" id="ds1e">
+
+<label>Дневной сон 2</label>
+<input type="time" id="ds2s">
+<input type="time" id="ds2e">
+
+<label>Настроение (1-5)</label>
+<input type="number" id="mood" min="1" max="5">
+
+<label>Аппетит (1-5)</label>
+<input type="number" id="app" min="1" max="5">
+
+<label>Факторы</label>
+<select id="factor">
+<option value="none">нет</option>
+<option value="teeth">зубы</option>
+<option value="ill">болезнь</option>
+<option value="over">перегул</option>
+<option value="guests">гости</option>
+</select>
+
+<label>Заметки</label>
+<textarea id="notes"></textarea>
+
+<button onclick="save()">Сохранить день</button>
+<div id="msg"></div>
+</div>
+
+<div class="card">
+<h3>📊 Аналитика</h3>
+<div id="stats"></div>
+</div>
+
+<div class="card">
+<h3>📅 Последние дни</h3>
+<div id="list"></div>
+</div>
+
+<script>
+let data = JSON.parse(localStorage.getItem('sleep_pro_plus')||'[]');
+
+function h(s,e){
+if(!s||!e) return 0;
+let a=new Date('2020-01-01T'+s);
+let b=new Date('2020-01-01T'+e);
+if(b<a) b.setDate(b.getDate()+1);
+return (b-a)/3600000;
+}
+
+function risk(d){
+let r=0;
+if(d.total<11) r+=2;
+if(d.mood<=2) r+=2;
+if(d.app<=2) r+=1;
+if(d.factor!=='none') r+=1;
+if(r>=4) return "🔴 высокий риск перегруза";
+if(r>=2) return "🟠 средний риск";
+return "🟢 стабильный день";
+}
+
+function save(){
+let d={
+date:document.getElementById('date').value||new Date().toISOString().slice(0,10),
+night:h(ns.value,ne.value),
+nap:h(ds1s.value,ds1e.value)+h(ds2s.value,ds2e.value),
+mood:+mood.value,
+app:+app.value,
+factor:factor.value,
+notes:notes.value
+};
+d.total=d.night+d.nap;
+data.push(d);
+localStorage.setItem('sleep_pro_plus',JSON.stringify(data));
+msg.innerHTML="✔ сохранено";
+render();
+}
+
+function stats(){
+if(!data.length) return "нет данных";
+let avg=data.reduce((a,b)=>a+b.total,0)/data.length;
+let mood=data.reduce((a,b)=>a+b.mood,0)/data.length;
+let last7=data.slice(-7);
+let trend="стабильно";
+if(last7.length>=3){
+let first=last7[0].total;
+let last=last7[last7.length-1].total;
+if(last<first-1) trend="📉 ухудшение сна";
+if(last>first+1) trend="📈 улучшение сна";
+}
+return `
+Средний сон: <b>${avg.toFixed(1)} ч</b><br>
+Среднее настроение: <b>${mood.toFixed(1)}</b><br>
+Тренд: <b>${trend}</b>
+`;
+}
+
+function render(){
+statsDiv.innerHTML=stats();
+list.innerHTML=data.slice(-10).reverse().map(d=>
+`<div class="item">
+<b>${d.date}</b><br>
+Сон: ${d.total.toFixed(1)}ч | настроение:${d.mood} | аппетит:${d.app}<br>
+${risk(d)}<br>
+<span class="small">${d.factor} ${d.notes||''}</span>
+</div>`
+).join('');
+}
+
+render();
+</script>
+
+</body>
+</html>
